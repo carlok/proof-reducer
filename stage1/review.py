@@ -254,6 +254,9 @@ def emit_patches(pipeline,source,baseline,final,out):
         # by the final gate; pairing its different helper inventory here would
         # request generated declarations from the wrong compiled environment.
         gate=adapter.compare(candidate,after,owners,trusted,gate)
+        from .dependency_setup import verify as verify_setup
+        setup=verify_setup(candidate,json.loads((baseline/'identity.json').read_text()))
+        if setup:gate['dependency_setup']=setup
         if not gate.get('passed') or gate.get('tier')!='kernel':raise ValueError('Patched input failed the mandatory kernel gate')
         atomic(out/'gate.json',gate)
         summary=dict(schema=1,profile=getattr(pipeline.args,'selection','extract'),input_commit=commit,patches=series,patch_count=len(series),

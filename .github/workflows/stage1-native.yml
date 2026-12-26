@@ -102,6 +102,7 @@ jobs:
           stage1.test_categories.NativeCategoryReportTests
           stage1.test_aggressive.NativeAggressiveReportTests
           stage1.test_root_analysis.NativeRootAnalysisTests
+          stage1.test_dependency_setup.NativeDependencySetupTests
 
   # Separate the replay-heavy suites without extending any runner timeout.
   merged:

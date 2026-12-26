@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 import subprocess
 
+from .dependency_setup import package_state
 from .generated_inventory import dependency_sources, prepare
 from .ilean import read as read_ilean
 from .runtime import sha
@@ -33,7 +34,30 @@ def candidates(mapping):
     return result
 
 
-def discover(root, packages, mapping, runner):
+def source_check(root, pins, setup):
+    """Match a dependency source to its pin, or to the changes its setup recorded."""
+    recorded = None
+
+    def check(name, package, rev, source):
+        nonlocal recorded
+        path = source.relative_to(package).as_posix()
+        blob = subprocess.run(['git','cat-file','blob',rev+':'+path], cwd=package, capture_output=True)
+        if blob.returncode == 0 and blob.stdout == source.read_bytes():
+            return True
+        if setup is None:
+            return False
+        if recorded is None:
+            state = package_state(root, pins)
+            if state['sha256'] != setup:
+                raise ValueError('Dependency sources differ from the recorded lake update')
+            recorded = {p['name']: dict(p['added']) for p in state['packages']}
+        # The recorded diff covers a tracked file. A new file needs its own hash,
+        # so an ignored file never qualifies.
+        return blob.returncode == 0 or recorded[name].get(path) == sha(source)
+    return check
+
+
+def discover(root, packages, mapping, runner, setup=None):
     wanted = candidates(mapping)
     manifest = root/'lake-manifest.json'
     if not wanted or not manifest.is_file():
@@ -43,6 +67,7 @@ def discover(root, packages, mapping, runner):
         raise ValueError('dependency package directory escapes project')
     if (root/pins.get('packagesDir', '.lake/packages')).resolve() != packages.resolve():
         raise ValueError('dependency package directory differs')
+    authentic = source_check(root, pins, setup)
     owners = defaultdict(list)
     # Only parsed declaration selections with independently verified spelling
     # can grant authority. Parsing keeps the cost independent of the helper count.
@@ -70,9 +95,7 @@ def discover(root, packages, mapping, runner):
             if any(not p.is_file() or p.resolve() != p.absolute() for p in files.values()):
                 continue
             head = subprocess.check_output(['git','rev-parse','HEAD'], cwd=package).decode().strip()
-            if head != rev or subprocess.check_output(
-                    ['git','cat-file','blob',rev+':'+source.relative_to(package).as_posix()],
-                    cwd=package) != source.read_bytes():
+            if head != rev or not authentic(pin['name'], package, rev, source):
                 raise ValueError('dependency parent source differs from manifest pin')
             spec = dict(module=module, **files, hashes={k:sha(p) for k,p in files.items()})
             bound, anchors = dependency_sources([spec])

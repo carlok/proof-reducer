@@ -469,6 +469,9 @@ class Pipeline:
             identity['root_analysis_planner_sha256'] = sha(Path(__file__).with_name('root_analysis.py'))
         if getattr(args,'baseline_from',None):
             identity['baseline_from']=str(args.baseline_from.resolve())
+        if getattr(args,'lake_update',False):
+            from .dependency_setup import POLICY as SETUP_POLICY
+            identity['lake_update']=SETUP_POLICY
         self.checkpoint = json_read(self.state / 'checkpoint.json') if args.resume else {
             'schema': 1, 'identity': identity, 'passes': {}, 'attempts': {}, 'complete': False,
             'started_at': self.started, 'interventions': []}
@@ -679,11 +682,18 @@ class Pipeline:
         adapter = adapter_for(root, runner, config, targets, 'kernel', 'v0.1 kernel-tier command')
         adapter.kernel_batch=getattr(self.args,'merged',False)
         adapter.kernel_max_workers=self.args.jobs
-        if not (root/'lake-manifest.json').exists():
+        setup=None
+        if getattr(self.args,'lake_update',False):
+            from .dependency_setup import prepare, verify
+            setup=prepare(root,source,files,adapter,self.state/'dependency-setup.json')
+            atomic(ev/'dependency-setup.json',setup)
+        elif not (root/'lake-manifest.json').exists():
             adapter.run(root, 'dependencies', '--keep-toolchain', 'update')
         # Lake fetches pinned dependencies automatically; cache failure is an
         # automatic source-build fallback and is retained as a report finding.
         versions = adapter.preflight(root)
+        # Loading the project must not change the dependencies again. Check before the long build.
+        if setup:verify(root,dict(dependency_setup=setup['sha256']))
         package, paths, roots, packages_dir = adapter.discover(root)
         challenges = challenge_modules(root, config)
         resolved = json_read(root/'lake-manifest.json')
@@ -693,6 +703,8 @@ class Pipeline:
         seed_files=manifest(root)
         seed_identity=dict(files=seed_files,source_tree_sha256=tree_sha(seed_files),git_revision=git_rev(root),
                            toolchain=compiler_pin(root),manifest_sha256=seed_files.get('lake-manifest.json'),targets=targets)
+        # A cached build made without the same dependency changes must not match.
+        if setup:seed_identity['dependency_setup']=setup['sha256']
         seed=cached_baseline(self.shared_cache,seed_identity,check=lambda:runner.check(root)) if sys.platform=='darwin' else None
         if seed is not None and seed.resolve()!=out.resolve():
             self.runner.check(seed)
@@ -730,6 +742,9 @@ class Pipeline:
         identity = dict(files=identity_files, source_tree_sha256=tree_sha(identity_files),
                         git_revision=git_rev(root), toolchain=compiler_pin(root),
                         manifest_sha256=identity_files.get('lake-manifest.json'), targets=targets)
+        if setup:
+            identity['dependency_setup']=setup['sha256']
+            gate['dependency_setup']=verify(root,identity)
         atomic(out/'identity.json', identity)
         atomic(ev/'baseline.json', gate)
         (out/'work').symlink_to(os.path.relpath(root, out), target_is_directory=True)
@@ -922,6 +937,10 @@ class Pipeline:
             raise ValueError('--baseline-from requires the exact source and dependency manifest of its verified baseline')
         if compiler_pin(source)!=identity['toolchain']:
             raise ValueError('warm baseline compiler differs')
+        if getattr(self.args,'lake_update',False)!=('dependency_setup' in identity):
+            raise ValueError('--lake-update must match the run that produced --baseline-from')
+        from .dependency_setup import verify
+        verify(root,identity)
         atomic(self.state/'evidence/reused-baseline.json',dict(
             path=str(previous.resolve()),identity_sha256=sha(previous/'identity.json'),
             gate_sha256=sha(previous/'gate.json'),tier=trusted['tier'],
@@ -1162,6 +1181,7 @@ class Pipeline:
         if self.args.toolchain_dir:argv+=['--toolchain-dir',str(self.args.toolchain_dir)]
         if getattr(self.args,'merged',False):argv+=['--merged']
         if getattr(self.args,'trim_imports',False):argv+=['--trim-imports']
+        if getattr(self.args,'lake_update',False):argv+=['--lake-update']
         if getattr(self.args,'slow',False):argv+=['--slow']
         if getattr(self.args,'fast',False):argv+=['--fast']
         if getattr(self.args,'baseline_from',None):argv+=['--baseline-from',str(self.args.baseline_from)]
@@ -1203,6 +1223,7 @@ def main(argv=None):
         strategy.add_argument('--merged',action='store_true',help='merged candidate (trim default); final kernel gate unchanged')
         strategy.add_argument('--slow',action='store_true',help='original sweep then reference-A pipeline')
         parser.add_argument('--baseline-from',type=Path,help='explicit warm reuse of the identical retained kernel-gated baseline')
+        parser.add_argument('--lake-update',action='store_true',help='run lake update in the private copy before building, for projects whose update hook changes dependencies; locked revisions must stay the same')
         parser.add_argument('--stream-threshold',type=int,default=64,help='merged/fast analysis streams the cone above this root-package module count')
         if command=='report':parser.add_argument('--fast',action='store_true',help='compiled-data analysis only; no project build, cache fetch or gate; candidates not verified')
         if command=='trim':parser.add_argument('--trim-imports',action='store_true',
@@ -1249,6 +1270,8 @@ def main(argv=None):
     if args.baseline_from:args.baseline_from=args.baseline_from.expanduser().resolve()
     if getattr(args,'fast',False) and (args.slow or args.baseline_from):
         p.error('--fast is analysis only and cannot use --slow or --baseline-from')
+    if args.lake_update and (args.slow or getattr(args,'fast',False)):
+        p.error('--lake-update cannot use --slow or --fast')
     if getattr(args,'fast',False) and not Path(args.project).expanduser().is_dir():
         p.error('report --fast requires a local compiled checkout; git URLs need a full run first')
     if args.jobs<1 or not 0<args.memory_gib<=36 or args.max_seconds<=0 or args.build_growth_bytes<=0 or args.max_run_bytes<=0 or args.stream_threshold<0 or not 0<args.baseline_seconds<=21600:

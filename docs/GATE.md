@@ -10,9 +10,19 @@ A successful `trim` or fully patched input must build, replay in the stock kerne
 
 The baseline binds source commit and source hashes, compiler identity, dependency pins, target names and statement types. The adapter checks the official compiler commit. Source inventories require the planned authored-command changes exactly; unknown compiled records must also match exactly. Compiler-generated non-source families are mapped to source owners, and every appearance, disappearance or owner change is recorded in provenance. A source declaration named like a generated helper is not exempt.
 
+With `--lake-update`, the baseline also binds local dependency changes. The tool
+runs `lake update` in its private copy, so the project's update hook can patch
+its dependencies. No locked package may change its source or revision, and no
+project file may change. Each Git dependency must stay at its locked commit. A hash covers its
+differences from that commit, including new files that Git does not ignore. The
+baseline, the reduced project and the fully patched input must all match that
+hash. The gate records it with the names of the changed packages. The patched
+dependency code is trusted in the same way as any other dependency source.
+
 Before merged builds, the planner records unmapped baseline theorem copies named
 `parent.congr_simp` only when a unique pinned Git dependency supplies the parent.
-The dependency's Lean source must match the manifest revision. Its .ilean
+The dependency's Lean source must match the manifest revision, or the changes
+recorded by `--lake-update`. Its .ilean
 selection must spell the parent, including an exact fully qualified match for
 `_root_.` names. The source, .ilean and .olean hashes bind both copies.
 A recorded occurrence may disappear. If its removal changes the canonical
