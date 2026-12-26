@@ -158,6 +158,7 @@ The focused-variable lemmas are exposed as `NFChoice.DefinitionLeaves.AlphaFocus
             (final/'result').symlink_to('candidate',target_is_directory=True)
             (final/'gate.json').write_text(json.dumps({'passed':True,'tier':'kernel','versions':{}}))
             (final/'plan.json').write_text('{}')
+            (baseline/'identity.json').write_text('{}')
             out=root/'patch-pass';destination=root/'published-patches';comparisons=[]
             class Runner:
                 def check(self,*a,**kw):pass
