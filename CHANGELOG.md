@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- New `proof-reducer scan` command. It estimates unused declarations from source text without a build. On MarkoffModP, 96% of the declarations it flagged were also removed by the checked extract. It verifies nothing. See [the scan notes](docs/SCAN.md).
+
 ## 0.7.1
 
 - New `--lake-update` option for `report` and `trim`. Some projects patch their dependencies in a hook that runs only with `lake update`. With a committed `lake-manifest.json` the tool never ran that hook, so the baseline failed to build with missing imports. The option runs the setup in the private copy first ([#70](https://github.com/obartra/proof-reducer/issues/70)).
