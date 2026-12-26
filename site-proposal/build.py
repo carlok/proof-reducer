@@ -15,7 +15,7 @@ from html.parser import HTMLParser
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 OUT = HERE / "mockup"
-REV = "00dea9a93abc98fe7a6ec07fcf4dbf108086f8a6"
+REV = "958c97416d117c7e5b22e4f38822a9e3a4576daf"
 REPO = "https://github.com/obartra/proof-reducer"
 SOURCE = f"{REPO}/blob/{REV}/"
 
@@ -517,6 +517,7 @@ entries = re.findall(r"^## (\d+\.\d+\.\d+)\b", changes, re.M)
 if reviewed not in entries:
     entries.insert(0, reviewed)
 summaries = {
+    "0.7.1": "Adds <code>--lake-update</code> for projects whose <code>lake update</code> hook patches their dependencies.",
     "0.7.0": "Corrects the target statement check, which now compares complete compiled types. Lean 4.33 and 4.34 runs also replay every import of the target modules. Use this release or later to check statements.",
     "0.6.0": "Patch output now defaults to <code>cleanup</code>. Use <code>--profile extract</code> for broader removal. Certificate verification is experimental.",
     "0.5.1": "Use <code>trim --trim-imports</code> to remove redundant direct imports after declaration selection. The full result must pass the kernel gate.",
