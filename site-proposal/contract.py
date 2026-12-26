@@ -41,7 +41,7 @@ HELP = {
 }
 requires = {'--analysis-batch-commit':['--fast'], '--root-analysis':['--fast'], '--aggressive':['--fast']}
 pairs = [('merged','slow'),('slow','only'),('fast','slow'),('fast','baseline-from'),
-         ('trim-imports','only'),('trim-imports','slow'),('aggressive','only'),
+         ('lake-update','slow'),('lake-update','fast'),('trim-imports','only'),('trim-imports','slow'),('aggressive','only'),
          ('root-analysis','no-root-analysis'),('root-analysis','analysis-batch-commit')]
 bounds = {'jobs':(1,None),'memory-gib':(1,36),'max-seconds':(1,None),'baseline-seconds':(1,21600),
           'build-growth-bytes':(1,None),'max-run-bytes':(1,None),'stream-threshold':(0,None)}
@@ -81,6 +81,8 @@ def specification(source,version):
         help_text['--timings'] = help_text['--profile']
         help_text['--profile'] = 'Choose cleanup for numbered families or extract for all eligible declarations. Patches default to cleanup. Other outputs default to extract.'
         help_text['--include'] = 'Opt a declaration or module into cleanup by exact name. Keep rules and reference protections still apply.'
+    if '--lake-update' in parsers['trim']._option_string_actions:
+        help_text['--lake-update'] = 'Run lake update in the private copy before building. Use it when the project’s update hook patches its dependencies. Locked revisions and project files must stay the same.'
     commands={}
     seen=set()
     for cmd,parser in parsers.items():

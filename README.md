@@ -53,6 +53,7 @@ Each command runs independently. A report is optional.
 - **Protect additional declarations** with `--keep ./keep.txt`. List one fully qualified name per line. The tool also keeps their dependencies.
 - **Limit changes to private commands** with `--only internal`. This preserves whole modules and public declarations.
 - **Check redundant imports** with `trim --trim-imports`. This adds rebuild work and cannot be combined with `--only internal` or `--slow`.
+- **Run a project's dependency setup** with `--lake-update` when its `lake update` hook patches dependencies. Locked revisions must stay the same.
 - **Resume an interrupted run** by repeating the same command with `--resume`. Keep the original `--out` path and its sibling state directory, even if the output hasn't appeared yet.
 
 See [configuration](https://obartra.github.io/proof-reducer/docs/configuration/) for resource limits, caching and monorepos.

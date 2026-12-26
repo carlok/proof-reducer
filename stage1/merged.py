@@ -454,7 +454,8 @@ def execute(pipeline, baseline, analysis, out):
         config_edits[cfg['path']]=hashlib.sha256(cfg['after'].encode()).hexdigest()
         config_edits[aggregator.relative_to(candidate).as_posix()]=sha(aggregator)
         before.append(dict(module=name,imports=sorted(set(plan['owners'].values())),declarations=[],candidate_only=True))
-    dependencies = discover(root, root/plan['packages_dir'], mapping, runner)
+    dependencies = discover(root, root/plan['packages_dir'], mapping, runner,
+                            setup=load(baseline/'identity.json').get('dependency_setup'))
     trials=[]; builds=None; inventory_expected=None
     # Leave enough wall budget for the complete final stock gate and reporting.
     reserve = max(120, sum(r.get('replay',{}).get('wall_seconds',0)
@@ -601,6 +602,9 @@ def execute(pipeline, baseline, analysis, out):
     gate['dependency_helpers'] = [e for e in audit['generated_changes'] if 'dependency_module' in e]
     if manifest(candidate)!=expected_source:
         raise ValueError('merged source changed during its final gate')
+    from .dependency_setup import verify as verify_setup
+    setup=verify_setup(candidate,load(baseline/'identity.json'))
+    if setup:gate['dependency_setup']=setup
     batch_stats.update(proposed_commands=len(universe),accepted_commands=len(accepted),
         source_rebuilds=len(trials),initial_batch_failed=not trials[0]['passed'],
         single_candidate_reference_builds=len(universe)+(not trials[0]['passed']),

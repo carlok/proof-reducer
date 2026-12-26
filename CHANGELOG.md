@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.1
+
+- New `--lake-update` option for `report` and `trim`. Some projects patch their dependencies in a hook that runs only with `lake update`. With a committed `lake-manifest.json` the tool never ran that hook, so the baseline failed to build with missing imports. The option runs the setup in the private copy first ([#70](https://github.com/obartra/proof-reducer/issues/70)).
+- Locked revisions and project files must stay the same after the setup. The gate requires identical dependency changes in the baseline, the reduced project and the fully patched input.
+- Earlier versions could not return a wrong result here. The run stopped before any removal.
+
 ## 0.7.0
 
 ### Correction to the target statement check
