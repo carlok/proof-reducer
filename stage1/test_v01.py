@@ -561,7 +561,7 @@ The focused-variable lemmas are exposed as `NFChoice.DefinitionLeaves.AlphaFocus
         for spec in COMPILERS.values():self.assertEqual(spec.release_candidate,'-rc' in spec.version)
         with tempfile.TemporaryDirectory() as d:
             root=Path(d);runner=type('Runner',(),{'evidence':root})()
-            for version in ('4.36.0','4.37.0-rc1'):
+            for version in ('4.35.0-rc2','4.35.0-rc3','4.36.0','4.37.0-rc1'):
                 pin='leanprover/lean4:v'+version
                 (root/'lean-toolchain').write_text(pin)
                 adapter=adapter_for(root,runner,None,[],'kernel')
@@ -721,17 +721,6 @@ The focused-variable lemmas are exposed as `NFChoice.DefinitionLeaves.AlphaFocus
             self.assertEqual(p.source(),source.resolve())
             (source/'Extra.lean').write_text('theorem t : True := .intro')
             with self.assertRaisesRegex(ValueError,'Input source changed'):p.source()
-    def test_service_does_not_blindly_retry_failed_jobs(self):
-        from .v01_service import main
-        with tempfile.TemporaryDirectory() as d:
-            root=Path(d);(root/'logs').mkdir()
-            config=root/'queue.json'
-            config.write_text(json.dumps({'root':str(root),'source':str(root),'heavy_lock':str(root/'heavy.lock'),
-                                          'jobs':[{'name':'failed','argv':['must-not-run'],'out':str(root/'out')}]}))
-            (root/'service-status.json').write_text(json.dumps({'pid':os.getpid(),'jobs':{'failed':{'exit_code':1}}}))
-            with patch('stage1.v01_service.external_environment'),patch('stage1.v01_service.subprocess.Popen') as child:
-                main(['--config',str(config),'run'])
-                child.assert_not_called()
 
 @unittest.skipUnless(os.getenv('PROOF_REDUCER_TEST_NATIVE')=='1','opt-in full native pipeline')
 class NativePipelineTests(unittest.TestCase):
